@@ -219,11 +219,13 @@ if (printBtn && printOptions) {
 }
 
 function printWithDecorations() {
+  if (printOptions) printOptions.classList.add('hidden');
   document.body.classList.remove('no-decorations');
   window.print();
 }
 
 function printWithoutDecorations() {
+  if (printOptions) printOptions.classList.add('hidden');
   document.body.classList.add('no-decorations');
   window.print();
 }
@@ -624,6 +626,7 @@ function openShareModal({ blob, blobUrl, canvas }) {
   if (shareModal) {
     shareModal.classList.remove('hidden');
     shareModal.setAttribute('aria-hidden', 'false');
+    if (closeShare) closeShare.focus();
   }
 }
 
@@ -652,6 +655,8 @@ if (shareModal) {
 
 function closeModal() {
   if (!shareModal) return;
+  // El focus surt abans d'amagar la finestra: aria-hidden no pot cobrir l'element enfocat
+  if (shareBtn) shareBtn.focus();
   shareModal.classList.add('hidden');
   shareModal.setAttribute('aria-hidden', 'true');
 }
