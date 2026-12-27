@@ -14,4 +14,4 @@ curl -o 2b50.svg https://twemoji.maxcdn.com/v/latest/svg/2b50.svg
 curl -o 1f381.svg https://twemoji.maxcdn.com/v/latest/svg/1f381.svg
 curl -o 2744.svg https://twemoji.maxcdn.com/v/latest/svg/2744.svg
 
-After placing the SVG files, reload the page. The script expects files like `twemoji/svg/1f384.svg` etc.
+The page does not load these files: `script.js` generates the same SVGs as data URIs (see `EMOJIS`), because local SVG files prevent exporting the share image when `index.html` is opened from disk (`file://`).

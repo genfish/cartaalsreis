@@ -2,13 +2,35 @@
 let lastSharedBlob = null;
 let lastBlobUrl = null;
 
+// Claus on es desen el text i la signatura al navegador
+const CLAU_TEXT = 'cartaalsreis.text';
+const CLAU_SIGNATURA = 'cartaalsreis.signatura';
+
+// L'emmagatzematge pot estar desactivat o ple: la pàgina ha de funcionar igualment
+function desa(clau, valor) {
+  try {
+    if (valor) localStorage.setItem(clau, valor);
+    else localStorage.removeItem(clau);
+  } catch (err) {
+    // Sense avís: es repetiria a cada tecla
+  }
+}
+
+function recupera(clau) {
+  try {
+    return localStorage.getItem(clau);
+  } catch (err) {
+    return null;
+  }
+}
+
 // Variables per SignaturePad
 const signatureCanvas = document.getElementById('signatureCanvas');
 const clearSignatureBtn = document.getElementById('clearSignature');
 let signaturePad = null;
 
-// Inicialitzar SignaturePad
-if (signatureCanvas) {
+// Inicialitzar SignaturePad (si no s'ha pogut carregar, la resta de la pàgina continua funcionant)
+if (signatureCanvas && window.SignaturePad) {
   // Ajustar mida del canvas per alta resolució
   function resizeSignatureCanvas() {
     const ratio = Math.max(window.devicePixelRatio || 1, 1);
@@ -44,6 +66,7 @@ if (signatureCanvas) {
     if (clearSignatureBtn) {
       clearSignatureBtn.classList.toggle('visible', !signaturePad.isEmpty());
     }
+    desa(CLAU_SIGNATURA, JSON.stringify(signaturePad.toData()));
   });
 
   // Botó per esborrar
@@ -51,7 +74,26 @@ if (signatureCanvas) {
     clearSignatureBtn.addEventListener('click', () => {
       signaturePad.clear();
       clearSignatureBtn.classList.remove('visible');
+      desa(CLAU_SIGNATURA, null);
     });
+  }
+
+  // Recuperar la signatura desada; si el valor no és vàlid, s'ignora
+  function restauraSignatura() {
+    const desada = recupera(CLAU_SIGNATURA);
+    if (!desada) return;
+    try {
+      const dibuix = JSON.parse(desada);
+      const valida = Array.isArray(dibuix) && dibuix.length > 0 && dibuix.every(t =>
+        t && Array.isArray(t.points) && t.points.length > 0 &&
+        t.points.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)));
+      if (!valida) return;
+      signaturePad.fromData(dibuix);
+      if (clearSignatureBtn) clearSignatureBtn.classList.add('visible');
+    } catch (err) {
+      console.warn('La signatura desada no és vàlida:', err);
+      signaturePad.clear();
+    }
   }
 
   // Ajustar canvas al carregar i redimensionar
@@ -60,19 +102,34 @@ if (signatureCanvas) {
 
   // Inicialitzar immediatament també
   resizeSignatureCanvas();
+  restauraSignatura();
 }
 
 const printBtn = document.getElementById('printBtn');
 const printOptions = document.getElementById('printOptions');
 const shareBtn = document.getElementById('shareBtn');
-const writingArea = document.querySelector('.writing-area');
-const paragraphs = writingArea ? Array.from(writingArea.querySelectorAll('p')) : [];
 const shareModal = document.getElementById('shareModal');
 const shareBody = document.getElementById('shareBody');
 const closeShare = document.getElementById('closeShare');
 const copyLinkBtn = document.getElementById('copyLink');
 const downloadImageBtn = document.getElementById('downloadImage');
 const toggleEditOrderBtn = document.getElementById('toggleEditOrder');
+
+// Color de fons de cada emoji, com als fitxers de twemoji/svg
+const EMOJIS = {
+  '🎄': '#fff0f0',
+  '⭐': '#fffaf0',
+  '🎁': '#f0fff0',
+  '❄️': '#f0f8ff',
+  '🎉': '#fff0f6',
+  '☃️': '#f0fff4',
+  '👑': '#fff7ed',
+  '🔔': '#fffaf0',
+  '🎊': '#fff0f6',
+  '🎆': '#f0f8ff',
+  '💝': '#fff0f5'
+};
+
 function populateEmojiOverlays() {
   const wrapper = document.getElementById('letterWrapper');
   if (!wrapper) return;
@@ -80,7 +137,7 @@ function populateEmojiOverlays() {
   const bottom = wrapper.querySelector('.emoji-overlay-bottom');
   const left = wrapper.querySelector('.emoji-overlay-left');
   const right = wrapper.querySelector('.emoji-overlay-right');
-  const emojis = ['🎄','⭐','🎁','❄️','🎉','☃️','👑','🔔','🎊','🎆','💝'];
+  const emojis = Object.keys(EMOJIS);
   const wrapperRect = wrapper.getBoundingClientRect();
   const emojiSize = 36; // px
   // Amplada del wrapper (inclou carta + padding pels emojis)
@@ -90,9 +147,13 @@ function populateEmojiOverlays() {
   const verticalSpace = wrapperRect.height - 76; // 38px top + 38px bottom aprox
   const verticalCount = Math.max(1, Math.ceil(verticalSpace / emojiSize));
 
-  function emojiToLocalSrc(e) {
-    const codePoints = Array.from(e).map(ch => ch.codePointAt(0).toString(16));
-    return `twemoji/svg/${codePoints.join('-')}.svg`;
+  // Data URI i no fitxer: amb file://, un SVG carregat del disc bloqueja l'exportació del canvas
+  function emojiToDataUri(e) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <rect width="36" height="36" fill="${EMOJIS[e]}"/>
+  <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle">${e}</text>
+</svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
 
   function makeImg(ch) {
@@ -101,7 +162,7 @@ function populateEmojiOverlays() {
     img.width = emojiSize;
     img.height = emojiSize;
     img.style.display = 'block';
-    img.src = emojiToLocalSrc(ch);
+    img.src = emojiToDataUri(ch);
     return img;
   }
 
@@ -167,45 +228,242 @@ function printWithoutDecorations() {
   window.print();
 }
 
-writingArea.addEventListener('keydown', (e) => {
-  const selection = window.getSelection();
-  if (!selection.rangeCount) return;
+// ---- Text de la carta ----
+// S'escriu en un textarea transparent sobre 10 ratlles fixes: l'edició, el desfer i els
+// salts de línia són els del navegador. L'script només fa complir el límit de línies,
+// copia cada línia a la seva ratlla (per a la impressió i la imatge) i desa el text.
+const LINIES = 10;
+const PAS_LINIA = 75; // px, igual que el line-height de .camp-carta
+const MAX_LLETRES = 2000; // molt més del que cap a 10 línies; evita mesurar textos enormes
 
-  const range = selection.getRangeAt(0);
-  const node = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
-  const currentP = node.closest('p');
-  const index = paragraphs.indexOf(currentP);
+const campCarta = document.getElementById('textCarta');
+const mirall = document.createElement('div');
+mirall.className = 'camp-carta mirall';
+mirall.setAttribute('aria-hidden', 'true');
+campCarta.after(mirall);
 
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    if (index < paragraphs.length - 1) {
-      moveCursorToParagraph(index + 1);
+// Els textos es canvien amb `data` sobre nodes fixos: si s'afegissin o traguessin nodes a cada
+// tecla, Chrome partiria l'historial i Ctrl+Z desfaria les lletres d'una en una
+const textMirall = mirall.appendChild(document.createTextNode(''));
+const textRatlles = Array.from(document.querySelectorAll('.ratlla span'),
+  (span) => span.appendChild(document.createTextNode('')));
+
+let darrerText = ''; // darrer contingut que cabia a la carta
+let ajustant = false; // cert mentre és l'script qui modifica el camp
+let editat = false; // cert quan l'usuari ja ha canviat el text recuperat
+
+function omplaMirall(text) {
+  // Una darrera línia buida només ocupa espai si conté alguna cosa
+  textMirall.data = !text || text.endsWith('\n') ? `${text}\u200b` : text;
+}
+
+function comptaLinies(text) {
+  omplaMirall(text);
+  return Math.round(mirall.offsetHeight / PAS_LINIA);
+}
+
+// Retorna les línies tal com es veuen al camp
+function divideixEnLinies(text) {
+  omplaMirall(text);
+  const linies = [''];
+  const dalt = mirall.getBoundingClientRect().top;
+  const rang = document.createRange();
+  let pos = 0;
+  for (const lletra of text) {
+    rang.setStart(textMirall, pos);
+    pos += lletra.length;
+    rang.setEnd(textMirall, pos);
+    if (lletra === '\n') {
+      linies.push('');
+      continue;
     }
+    const rect = rang.getBoundingClientRect();
+    if (rect.height) {
+      const linia = Math.floor((rect.top + rect.height / 2 - dalt) / PAS_LINIA);
+      while (linies.length <= linia) linies.push('');
+    }
+    linies[linies.length - 1] += lletra;
+  }
+  return linies;
+}
+
+function mostraALesRatlles() {
+  const linies = divideixEnLinies(campCarta.value);
+  textRatlles.forEach((node, i) => { node.data = (linies[i] || '').trimEnd(); });
+}
+
+function textCanviat() {
+  darrerText = campCarta.value;
+  editat = true;
+  mostraALesRatlles();
+  desa(CLAU_TEXT, darrerText);
+}
+
+// Comprova si `abans + despres` cap a la carta. Les línies buides del final són espai lliure:
+// si cal, se'n treuen. Retorna el `despres` que hi cap, o null si no hi cap de cap manera.
+function encaixa(abans, despres) {
+  while (comptaLinies(abans + despres) > LINIES) {
+    if (!/\n *$/.test(despres)) return null;
+    despres = despres.replace(/\n *$/, '');
+  }
+  return despres;
+}
+
+// Busca el tros inicial més llarg de `nou` que cap entre `abans` i `despres`
+function partQueHiCap(abans, nou, despres) {
+  const lletres = Array.from(nou).slice(0, MAX_LLETRES);
+  let millor = null;
+  let min = 0;
+  let max = lletres.length;
+  let n = max;
+  while (min <= max) {
+    const text = lletres.slice(0, n).join('');
+    const resta = encaixa(abans + text, despres);
+    if (resta !== null) {
+      millor = { text, resta };
+      min = n + 1;
+    } else {
+      max = n - 1;
+    }
+    n = Math.floor((min + max) / 2);
+  }
+  return millor;
+}
+
+// Substitueix un tros del camp. execCommand conserva l'historial de desfer del navegador;
+// assignar `value` l'esborraria, i només es fa si execCommand no ha fet la feina.
+function reemplaca(inici, fi, text, cursor) {
+  const valor = campCarta.value;
+  const resultat = valor.slice(0, inici) + text + valor.slice(fi);
+  if (resultat !== valor) {
+    ajustant = true;
+    campCarta.setSelectionRange(inici, fi);
+    document.execCommand(text ? 'insertText' : 'delete', false, text);
+    if (campCarta.value !== resultat) campCarta.value = resultat;
+    ajustant = false;
+  }
+  campCarta.setSelectionRange(cursor, cursor);
+}
+
+// Després d'una edició que no s'ha pogut comprovar abans (esborrar, teclats mòbils, deixar-hi
+// anar text): si no hi cap, en conserva la part que hi cap o torna al darrer text vàlid
+function revisaText(tipus = '') {
+  if (tipus === 'historyUndo' || tipus === 'historyRedo') {
+    // L'historial pot contenir edicions rebutjades (massa llargues o ja refetes): se salten
+    ajustant = true;
+    const ordre = tipus === 'historyUndo' ? 'undo' : 'redo';
+    while (campCarta.value === darrerText || comptaLinies(campCarta.value) > LINIES) {
+      const previ = campCarta.value;
+      document.execCommand(ordre);
+      if (campCarta.value === previ) break;
+    }
+    ajustant = false;
+  }
+
+  const actual = campCarta.value;
+  if (comptaLinies(actual) > LINIES) {
+    // Tros canviat respecte al darrer text vàlid, sense partir cap emoji
+    const curt = Math.min(actual.length, darrerText.length);
+    let inici = 0;
+    while (inici < curt && actual[inici] === darrerText[inici]) inici++;
+    if (/[\uD800-\uDBFF]/.test(actual[inici - 1])) inici--;
+    let cua = 0;
+    while (cua < curt - inici && actual[actual.length - 1 - cua] === darrerText[darrerText.length - 1 - cua]) cua++;
+    if (cua && /[\uDC00-\uDFFF]/.test(actual[actual.length - cua])) cua--;
+    const fi = actual.length - cua;
+
+    const part = partQueHiCap(actual.slice(0, inici), actual.slice(inici, fi), actual.slice(fi));
+    if (part) {
+      reemplaca(inici, actual.length, part.text + part.resta, inici + part.text.length);
+    } else {
+      const original = darrerText.slice(inici, darrerText.length - cua);
+      reemplaca(inici, fi, original, /Forward/.test(tipus) ? inici : inici + original.length);
+    }
+  }
+  textCanviat();
+}
+
+campCarta.addEventListener('beforeinput', (e) => {
+  if (ajustant || e.isComposing || !e.cancelable) return;
+  let nou = null;
+  if (e.inputType === 'insertText') nou = e.data;
+  if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') nou = '\n';
+  if (!nou) return;
+
+  const { selectionStart: inici, selectionEnd: fi, value } = campCarta;
+  const despres = value.slice(fi);
+  const resta = encaixa(value.slice(0, inici) + nou, despres);
+  if (resta === despres) return; // hi cap: ho fa el navegador
+  e.preventDefault();
+  if (resta !== null) {
+    reemplaca(inici, value.length, nou + resta, inici + nou.length);
+    textCanviat();
   }
 });
 
-writingArea.addEventListener('input', () => {
-  paragraphs.forEach((p, i) => {
-    if (p.scrollWidth > p.clientWidth && i < paragraphs.length - 1) {
-
-      // Text del paràgraf actual sense espais finals
-      let text = p.textContent.replace(/\s+$/, '');
-      const words = text.split(' ');
-      const movedWord = words.pop();
-
-      // Text que es queda
-      p.textContent = words.join(' ');
-
-      const nextP = paragraphs[i + 1];
-
-      // Afegir la paraula al següent paràgraf, sense dobles espais
-      nextP.textContent = movedWord + (nextP.textContent ? ' ' + nextP.textContent : '');
-
-      // Posicionar el cursor just després de la paraula moguda
-      moveCursorAfterWord(nextP, movedWord);
-    }
-  });
+campCarta.addEventListener('input', (e) => {
+  if (ajustant) return;
+  // Durant una composició no es pot tocar el camp: si no hi cap, es corregeix en acabar
+  if (e.isComposing && comptaLinies(campCarta.value) > LINIES) return;
+  revisaText(e.inputType);
 });
+campCarta.addEventListener('compositionend', () => revisaText());
+
+campCarta.addEventListener('paste', (e) => {
+  if (!e.clipboardData) return;
+  e.preventDefault();
+  const text = e.clipboardData.getData('text/plain')
+    .replace(/\r\n?|[\v\f\u2028\u2029]/g, '\n')
+    .replace(/[\t\u00a0]/g, ' ');
+  const { selectionStart: inici, selectionEnd: fi, value } = campCarta;
+  const part = partQueHiCap(value.slice(0, inici), text, value.slice(fi));
+  if (!part || !part.text) return;
+  reemplaca(inici, value.length, part.text + part.resta, inici + part.text.length);
+  textCanviat();
+});
+
+// Clicar una ratlla per sota del text permet començar a escriure allà
+campCarta.addEventListener('click', (e) => {
+  const { selectionStart, selectionEnd, value } = campCarta;
+  if (selectionStart !== selectionEnd) return;
+  const ratlla = Math.floor((e.clientY - campCarta.getBoundingClientRect().top) / PAS_LINIA) + 1;
+  const falten = Math.min(ratlla, LINIES) - comptaLinies(value);
+  if (falten > 0) {
+    const fi = value.length + falten;
+    reemplaca(value.length, value.length, '\n'.repeat(falten), fi);
+    textCanviat();
+  }
+});
+
+// Moure text arrossegant-lo són dos passos (esborrar i inserir) i, si el segon no hi cabés, es perdria
+campCarta.addEventListener('dragstart', (e) => e.preventDefault());
+
+// Tot el text és sempre visible: el camp no s'ha de desplaçar mai
+campCarta.addEventListener('scroll', () => {
+  campCarta.scrollTop = 0;
+  campCarta.scrollLeft = 0;
+});
+
+// Posa al camp el text donat, retallat si no hi cap, sense tocar el que hi ha desat
+function posaText(text) {
+  const part = partQueHiCap('', text.replace(/\r\n?/g, '\n'), '');
+  darrerText = part ? part.text : '';
+  // Assignar el mateix valor mouria el cursor
+  if (campCarta.value !== darrerText) campCarta.value = darrerText;
+}
+
+// Les mides canvien quan es carrega la tipografia: cal tornar a mesurar
+function tipografiaCarregada() {
+  if (!editat) posaText(recupera(CLAU_TEXT) || '');
+  else if (comptaLinies(campCarta.value) > LINIES) posaText(campCarta.value);
+  mostraALesRatlles();
+}
+
+tipografiaCarregada();
+if (document.fonts) {
+  document.fonts.load('36px Pacifico').then(tipografiaCarregada, () => {});
+  document.fonts.addEventListener('loadingdone', tipografiaCarregada);
+}
 
 // Share button handler: generate image and open modal; fall back to modal with notice on error
 if (shareBtn) {
@@ -234,7 +492,9 @@ if (shareBtn) {
           useCORS: true,
           allowTaint: true,
           backgroundColor: '#ffffff',
-          logging: false
+          logging: false,
+          // html2canvas no pinta bé els textarea: a la còpia es mostra el text de les ratlles
+          onclone: (doc) => doc.body.classList.add('captura')
         });
       } catch (err) {
         console.error('html2canvas failed:', err);
@@ -524,28 +784,4 @@ async function shareWithNativeAPI(blob) {
     }
   }
   return false;
-}
-
-function moveCursorToParagraph(index) {
-  const p = paragraphs[index];
-  const range = document.createRange();
-  range.selectNodeContents(p);
-  range.collapse(true);
-  const sel = window.getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
-}
-
-function moveCursorAfterWord(p, word) {
-  const textNode = p.firstChild;
-  if (!textNode) return;
-
-  const pos = textNode.textContent.indexOf(word) + word.length;
-  const range = document.createRange();
-  range.setStart(textNode, pos);
-  range.collapse(true);
-
-  const sel = window.getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
 }

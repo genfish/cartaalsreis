@@ -337,21 +337,78 @@ h1 {
 }
 
 .writing-area {
-  margin-top: 40px;
-  outline: none;
+  position: relative;
+  /* 10 ratlles cada 75px; l'alçada no depèn mai del text */
+  height: 740px;
+  margin: 40px 0 10px;
 }
 
-.writing-area:focus {
-  outline: none;
-}
-
-.writing-area p {
-  min-height: 64px;
-  max-height: 64px;
-  overflow: hidden;
-  white-space: nowrap;
+.ratlla {
+  position: relative;
+  height: 64px;
+  margin-bottom: 10px;
   border-bottom: 1px solid #ccc;
-  margin: 0 0 10px 0;
+}
+
+/* El camp, el mirall de mesura i el text de les ratlles comparteixen la mateixa
+   tipografia: si no, els salts de línia no coincidirien */
+.camp-carta,
+.ratlla span {
+  position: absolute;
+  /* Centra la lletra (63px) dins del pas de 75px sense moure-la de la ratlla */
+  top: -6px;
+  left: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  line-height: 75px;
+  letter-spacing: normal;
+  word-spacing: normal;
+  /* Amplades de lletra iguals a qualsevol zoom i a la impressió */
+  text-rendering: geometricPrecision;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.camp-carta {
+  display: block;
+  width: 100%;
+  height: 750px;
+  overflow: hidden;
+  resize: none;
+  outline: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* Còpia invisible del camp per comptar línies i saber on salta el text */
+.mirall {
+  height: auto;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* A la pantalla es veu el camp; a la impressió i a la imatge, el text de les ratlles */
+.ratlla span {
+  white-space: pre;
+  visibility: hidden;
+}
+
+.captura .camp-carta {
+  visibility: hidden;
+}
+
+.captura .ratlla span {
+  visibility: visible;
+}
+
+.captura .clear-signature-btn {
+  display: none !important;
 }
 
 /* Àrea de signatura amb canvas per dibuixar */
@@ -426,6 +483,14 @@ h1 {
   .letter-wrapper {
     margin: 0;
     box-shadow: none;
+  }
+
+  .camp-carta {
+    visibility: hidden;
+  }
+
+  .ratlla span {
+    visibility: visible;
   }
 
   /* Assegurar que el canvas de signatura es veu a la impressió */
