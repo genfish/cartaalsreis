@@ -119,7 +119,7 @@ const downloadImageBtn = document.getElementById('downloadImage');
 const toggleEditOrderBtn = document.getElementById('toggleEditOrder');
 const resetBtn = document.getElementById('resetBtn');
 
-// Color de fons de cada emoji, com als fitxers de twemoji/svg
+// Emojis de la decoració i color de fons de cadascun
 const EMOJIS = {
   '🎄': '#fff0f0',
   '⭐': '#fffaf0',

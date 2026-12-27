@@ -34,7 +34,6 @@ CartaAlsReis/
 ├── icones/               # Icona de la pestanya (SVG) i logotips de les xarxes
 ├── previsualitzacio.png  # Imatge que es mostra en compartir l'enllaç (1200x630)
 ├── robots.txt            # Indicacions per als rastrejadors
-├── twemoji/              # SVG d'emojis que la pàgina ja no carrega
 └── README.md             # Aquest fitxer
 ```
 
