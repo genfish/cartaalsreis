@@ -228,6 +228,12 @@ function printWithoutDecorations() {
   window.print();
 }
 
+// Els adornaments tornen en acabar d'imprimir. No just després de window.print():
+// en alguns mòbils retorna abans d'haver imprès
+window.addEventListener('afterprint', () => {
+  document.body.classList.remove('no-decorations');
+});
+
 // ---- Text de la carta ----
 // S'escriu en un textarea transparent sobre 10 ratlles fixes: l'edició, el desfer i els
 // salts de línia són els del navegador. L'script només fa complir el límit de línies,
@@ -548,13 +554,13 @@ if (shareBtn) {
 
 // Configuration: default order of share targets. Users can edit this array to change order.
 const SHARE_TARGETS = [
-  { id: 'whatsapp', name: 'WhatsApp', type: 'web', icon: 'https://static.whatsapp.net/rsrc.php/v3/yP/r/rYZqPCBaG70.png', mobileOnly: false },
-  { id: 'twitter', name: 'Twitter', type: 'web', icon: 'https://abs-0.twimg.com/responsive-web/client-web/icon-ios.b1fc7275.png', mobileOnly: false },
-  { id: 'facebook', name: 'Facebook', type: 'web', icon: 'https://static.xx.fbcdn.net/rsrc.php/yx/r/e9sqr8WnkCf.ico', mobileOnly: false },
-  { id: 'instagram', name: 'Instagram', type: 'web', icon: 'https://static.cdninstagram.com/rsrc.php/v3/yI/r/VsNE-OHk_8a.png', mobileOnly: true },
-  { id: 'bluesky', name: 'Bluesky', type: 'web', icon: 'https://web-cdn.bsky.app/static/favicon.png', mobileOnly: false },
-  { id: 'threads', name: 'Threads', type: 'web', icon: 'https://static.cdninstagram.com/rsrc.php/v4/yK/r/-fFyD6YK6t6.png', mobileOnly: false },
-  { id: 'mastodon', name: 'Mastodon', type: 'web', icon: 'https://files.mastodon.social/accounts/avatars/000/013/179/original/b4ceb19c9c54ec7e.png', mobileOnly: false }
+  { id: 'whatsapp', name: 'WhatsApp', type: 'web', icon: 'icones/whatsapp.svg', mobileOnly: false },
+  { id: 'x', name: 'X', type: 'web', icon: 'icones/x.svg', mobileOnly: false },
+  { id: 'facebook', name: 'Facebook', type: 'web', icon: 'icones/facebook.svg', mobileOnly: false },
+  { id: 'instagram', name: 'Instagram', type: 'web', icon: 'icones/instagram.svg', mobileOnly: true },
+  { id: 'bluesky', name: 'Bluesky', type: 'web', icon: 'icones/bluesky.svg', mobileOnly: false },
+  { id: 'threads', name: 'Threads', type: 'web', icon: 'icones/threads.svg', mobileOnly: false },
+  { id: 'mastodon', name: 'Mastodon', type: 'web', icon: 'icones/mastodon.svg', mobileOnly: false }
 ];
 
 function openShareModal({ blob, blobUrl, canvas }) {
@@ -612,9 +618,12 @@ window.addEventListener('resize', () => { populateEmojiOverlays(); });
 
 if (closeShare) {
   closeShare.addEventListener('click', () => { try { closeModal(); } catch (e) { console.warn('closeModal failed', e); } });
-} else if (shareModal) {
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 }
+
+// Escape tanca la finestra de compartir
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && shareModal && !shareModal.classList.contains('hidden')) closeModal();
+});
 
 if (shareModal) {
   shareModal.addEventListener('click', (e) => {
@@ -678,10 +687,24 @@ if (downloadImageBtn) {
   console.warn('downloadImageBtn not found; download disabled');
 }
 
+// Adreça pública de la pàgina, sense query ni hash. Oberta des del disc no n'hi ha:
+// una adreça file:// no serveix a ningú més i revela carpetes de l'ordinador
+function adrecaPagina() {
+  const { protocol, origin, pathname } = window.location;
+  return protocol === 'http:' || protocol === 'https:' ? origin + pathname : '';
+}
+
+// Afegeix l'enllaç de la pàgina al text compartit, si n'hi ha
+function ambEnllac(text) {
+  const url = adrecaPagina();
+  return url ? `${text} ${url}` : text;
+}
+
 // Handle opening each web target with prefilled compose URL. For desktop, open a new window.
 function handleShareTarget(target, { blob, blobUrl, canvas }) {
-  const text = encodeURIComponent('Mira la meva carta als Reis d\'Orient 🎁');
-  const pageUrl = encodeURIComponent(window.location.href);
+  const text = encodeURIComponent(ambEnllac('Mira la meva carta als Reis d\'Orient 🎁'));
+  // Facebook necessita sempre un enllaç: des del disc s'hi posa el de la web publicada
+  const pageUrl = encodeURIComponent(adrecaPagina() || 'https://cartaalsreis.cat/');
 
   let url;
   switch (target.id) {
@@ -689,8 +712,8 @@ function handleShareTarget(target, { blob, blobUrl, canvas }) {
       // WhatsApp Web o app - no pot adjuntar imatges directament, però podem afegir el text
       url = `https://api.whatsapp.com/send?text=${text}`;
       break;
-    case 'twitter':
-      url = `https://twitter.com/intent/tweet?text=${text}`;
+    case 'x':
+      url = `https://x.com/intent/post?text=${text}`;
       break;
     case 'facebook':
       // Facebook Sharer - accepta quote per al text
@@ -705,8 +728,7 @@ function handleShareTarget(target, { blob, blobUrl, canvas }) {
       url = `https://bsky.app/compose?text=${text}`;
       break;
     case 'threads':
-      // Threads no té endpoint de composició pública
-      url = `https://www.threads.net/`;
+      url = `https://www.threads.com/intent/post?text=${text}`;
       break;
     case 'mastodon':
       // Mastodon.social per defecte, els usuaris poden canviar-ho
@@ -714,7 +736,7 @@ function handleShareTarget(target, { blob, blobUrl, canvas }) {
       url = `${instance}/share?text=${text}`;
       break;
     default:
-      url = `https://twitter.com/intent/tweet?text=${text}`;
+      url = `https://x.com/intent/post?text=${text}`;
   }
 
   // Open the compose URL in a new window/tab
@@ -771,7 +793,7 @@ async function shareWithNativeAPI(blob) {
     try {
       await navigator.share({
         title: 'La meva carta als Reis d\'Orient',
-        text: 'Mira la meva carta als Reis d\'Orient! 🎁',
+        text: ambEnllac('Mira la meva carta als Reis d\'Orient! 🎁'),
         files: [file]
       });
       return true;
