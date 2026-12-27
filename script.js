@@ -713,7 +713,7 @@ function handleShareTarget(target, { blob, blobUrl, canvas }) {
       url = `https://api.whatsapp.com/send?text=${text}`;
       break;
     case 'x':
-      url = `https://x.com/intent/post?text=${text}`;
+      url = `https://x.com/intent/tweet?text=${text}`;
       break;
     case 'facebook':
       // Facebook Sharer - accepta quote per al text
@@ -725,7 +725,7 @@ function handleShareTarget(target, { blob, blobUrl, canvas }) {
       url = `https://www.instagram.com/`;
       break;
     case 'bluesky':
-      url = `https://bsky.app/compose?text=${text}`;
+      url = `https://bsky.app/intent/compose?text=${text}`;
       break;
     case 'threads':
       url = `https://www.threads.com/intent/post?text=${text}`;
@@ -736,7 +736,7 @@ function handleShareTarget(target, { blob, blobUrl, canvas }) {
       url = `${instance}/share?text=${text}`;
       break;
     default:
-      url = `https://x.com/intent/post?text=${text}`;
+      url = `https://x.com/intent/tweet?text=${text}`;
   }
 
   // Open the compose URL in a new window/tab
