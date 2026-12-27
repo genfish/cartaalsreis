@@ -18,7 +18,7 @@ Obre `index.html` directament al navegador o desplega-ho en qualsevol servidor w
 
 ## Ús
 
-1. **Escriure**: Fes clic a una ratlla i comença a escriure. Quan les 10 línies són plenes, no s'hi pot afegir més text
+1. **Escriure**: Fes clic a una ratlla i comença a escriure. Quan les 10 línies són plenes, no s'hi pot afegir més text. Si la tipografia no es pot carregar i el text desat no hi cap, la lletra es redueix perquè es vegi sencer
 2. **Signar**: Dibuixa la teva signatura o nom a l'espai de signatura (a l'esquerra de "Gràcies")
 3. **Imprimir**: Clica "Imprimir" i tria si vols incloure les decoracions o no
 4. **Compartir**: Clica "Compartir" per generar una imatge i enviar-la a les xarxes socials

@@ -261,6 +261,11 @@ const textRatlles = Array.from(document.querySelectorAll('.ratlla span'),
 let darrerText = ''; // darrer contingut que cabia a la carta
 let ajustant = false; // cert mentre és l'script qui modifica el camp
 let editat = false; // cert quan l'usuari ja ha canviat el text recuperat
+let midaAjustada = MIDA_LLETRA; // l'última que ha calgut; desfer i refer la poden tornar a necessitar
+
+function posaMida(mida) {
+  campCarta.parentElement.style.fontSize = `${mida}px`;
+}
 
 function omplaMirall(text) {
   // Una darrera línia buida només ocupa espai si conté alguna cosa
@@ -305,6 +310,8 @@ function mostraALesRatlles() {
 function textCanviat() {
   darrerText = campCarta.value;
   editat = true;
+  // Una carta buida torna a la mida normal
+  if (!darrerText) posaMida(MIDA_LLETRA);
   mostraALesRatlles();
   desa(CLAU_TEXT, darrerText);
 }
@@ -361,7 +368,9 @@ function reemplaca(inici, fi, text, cursor) {
 // anar text): si no hi cap, en conserva la part que hi cap o torna al darrer text vàlid
 function revisaText(tipus = '') {
   if (tipus === 'historyUndo' || tipus === 'historyRedo') {
-    // L'historial pot contenir edicions rebutjades (massa llargues o ja refetes): se salten
+    // L'historial pot contenir edicions rebutjades (massa llargues o ja refetes): se salten.
+    // Es compta amb la mida ajustada perquè no se salti un text d'abans de buidar la carta
+    posaMida(midaAjustada);
     ajustant = true;
     const ordre = tipus === 'historyUndo' ? 'undo' : 'redo';
     while (campCarta.value === darrerText || comptaLinies(campCarta.value) > LINIES) {
@@ -370,6 +379,9 @@ function revisaText(tipus = '') {
       if (campCarta.value === previ) break;
     }
     ajustant = false;
+    // La lletra només queda petita si el text recuperat no hi cap a mida normal
+    posaMida(MIDA_LLETRA);
+    if (comptaLinies(campCarta.value) > LINIES) posaMida(midaAjustada);
   }
 
   const actual = campCarta.value;
@@ -461,8 +473,9 @@ campCarta.addEventListener('scroll', () => {
 function ajustaMida(text) {
   let mida = MIDA_LLETRA;
   do {
-    campCarta.parentElement.style.fontSize = `${mida}px`;
+    posaMida(mida);
   } while (comptaLinies(text) > LINIES && --mida >= MIDA_MINIMA);
+  midaAjustada = Math.max(mida, MIDA_MINIMA);
 }
 
 // Posa al camp el text desat. Només es retalla si no hi cap ni amb la lletra més petita, cosa
@@ -627,6 +640,7 @@ function openShareModal({ blob, blobUrl, canvas }) {
     shareModal.classList.remove('hidden');
     shareModal.setAttribute('aria-hidden', 'false');
     if (closeShare) closeShare.focus();
+    inertitzaFons(true);
   }
 }
 
@@ -638,9 +652,22 @@ if (closeShare) {
   closeShare.addEventListener('click', () => { try { closeModal(); } catch (e) { console.warn('closeModal failed', e); } });
 }
 
-// Escape tanca la finestra de compartir
+// Mentre la finestra és oberta, la resta de la pàgina no rep focus, clics ni text
+function inertitzaFons(actiu) {
+  document.querySelectorAll('.toolbar, #letterWrapper').forEach((el) => { el.inert = actiu; });
+}
+
+// Escape tanca la finestra de compartir i el tabulador hi dona la volta
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && shareModal && !shareModal.classList.contains('hidden')) closeModal();
+  if (!shareModal || shareModal.classList.contains('hidden')) return;
+  if (e.key === 'Escape') closeModal();
+  if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey) return;
+  // El focus es mou des d'aquí: Safari se salta els enllaços i, al final, el navegador sortiria de la pàgina
+  e.preventDefault();
+  const controls = Array.from(shareModal.querySelectorAll('button, a[href]'));
+  const actual = controls.indexOf(document.activeElement);
+  const seguent = actual < 0 ? (e.shiftKey ? -1 : 0) : actual + (e.shiftKey ? -1 : 1);
+  controls[(seguent + controls.length) % controls.length].focus();
 });
 
 if (shareModal) {
@@ -655,6 +682,7 @@ if (shareModal) {
 
 function closeModal() {
   if (!shareModal) return;
+  inertitzaFons(false); // abans del focus: "Compartir" és a la barra
   // El focus surt abans d'amagar la finestra: aria-hidden no pot cobrir l'element enfocat
   if (shareBtn) shareBtn.focus();
   shareModal.classList.add('hidden');
