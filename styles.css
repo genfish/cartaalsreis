@@ -376,7 +376,11 @@ h1 {
 
 .camp-carta {
   display: block;
-  width: 100%;
+  /* Marge perquè no es talli la cua de les lletres que surten per l'esquerra (la «p»);
+     l'amplada útil continua sent la de la ratlla */
+  left: -12px;
+  width: calc(100% + 12px);
+  padding-left: 12px;
   height: 750px;
   overflow: hidden;
   resize: none;

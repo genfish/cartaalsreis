@@ -240,6 +240,8 @@ window.addEventListener('afterprint', () => {
 // copia cada línia a la seva ratlla (per a la impressió i la imatge) i desa el text.
 const LINIES = 10;
 const PAS_LINIA = 75; // px, igual que el line-height de .camp-carta
+const MIDA_LLETRA = 36; // px, igual que el font-size del body
+const MIDA_MINIMA = 12; // px; un text escrit aquí hi cap amb qualsevol tipografia
 const MAX_LLETRES = 2000; // molt més del que cap a 10 línies; evita mesurar textos enormes
 
 const campCarta = document.getElementById('textCarta');
@@ -305,12 +307,14 @@ function textCanviat() {
   desa(CLAU_TEXT, darrerText);
 }
 
-// Comprova si `abans + despres` cap a la carta. Les línies buides del final són espai lliure:
-// si cal, se'n treuen. Retorna el `despres` que hi cap, o null si no hi cap de cap manera.
+// Comprova si `abans + despres` cap a la carta. Les línies buides de sota del cursor són espai
+// lliure: si cal, se'n treuen, començant per la més propera. Retorna el `despres` que hi cap,
+// o null si no hi cap de cap manera.
 function encaixa(abans, despres) {
+  const liniaBuida = /\n *(?=\n|$)/;
   while (comptaLinies(abans + despres) > LINIES) {
-    if (!/\n *$/.test(despres)) return null;
-    despres = despres.replace(/\n *$/, '');
+    if (!liniaBuida.test(despres)) return null;
+    despres = despres.replace(liniaBuida, '');
   }
   return despres;
 }
@@ -450,9 +454,19 @@ campCarta.addEventListener('scroll', () => {
   campCarta.scrollLeft = 0;
 });
 
-// Posa al camp el text donat, retallat si no hi cap, sense tocar el que hi ha desat
+// Un text que hi cabia amb una tipografia pot no cabre-hi amb una altra (Pacifico encara no ha
+// arribat o no hi ha connexió). En comptes de retallar-lo, es fa la lletra més petita.
+function ajustaMida(text) {
+  let mida = MIDA_LLETRA;
+  do {
+    campCarta.parentElement.style.fontSize = `${mida}px`;
+  } while (comptaLinies(text) > LINIES && --mida >= MIDA_MINIMA);
+}
+
+// Posa al camp el text desat. Només es retalla si no hi cap ni amb la lletra més petita, cosa
+// que vol dir que no s'ha escrit en aquesta pàgina
 function posaText(text) {
-  const part = partQueHiCap('', text.replace(/\r\n?/g, '\n'), '');
+  const part = partQueHiCap('', text, '');
   darrerText = part ? part.text : '';
   // Assignar el mateix valor mouria el cursor
   if (campCarta.value !== darrerText) campCarta.value = darrerText;
@@ -460,8 +474,9 @@ function posaText(text) {
 
 // Les mides canvien quan es carrega la tipografia: cal tornar a mesurar
 function tipografiaCarregada() {
-  if (!editat) posaText(recupera(CLAU_TEXT) || '');
-  else if (comptaLinies(campCarta.value) > LINIES) posaText(campCarta.value);
+  const text = editat ? campCarta.value : (recupera(CLAU_TEXT) || '').replace(/\r\n?/g, '\n');
+  ajustaMida(text.slice(0, MAX_LLETRES));
+  if (!editat) posaText(text);
   mostraALesRatlles();
 }
 
