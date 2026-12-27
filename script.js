@@ -303,7 +303,17 @@ function divideixEnLinies(text) {
   return linies;
 }
 
+// En editar, Chrome només recompon les lletres del voltant i es deixa formes que depenen de més
+// lletres, com la «l·l» de Pacifico, que és més estreta: el camp saltaria de línia en un altre
+// lloc que el mirall. Alternar una característica tipogràfica inexistent no canvia l'aspecte,
+// però obliga a compondre el text sencer de nou. Canviar-ne l'amplada no n'és prou.
+function recomponCamp() {
+  const { style } = campCarta;
+  style.fontFeatureSettings = style.fontFeatureSettings ? '' : '"xxxx" 0';
+}
+
 function mostraALesRatlles() {
+  recomponCamp();
   const linies = divideixEnLinies(campCarta.value);
   textRatlles.forEach((node, i) => { node.data = (linies[i] || '').trimEnd(); });
 }
