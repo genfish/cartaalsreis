@@ -29,6 +29,13 @@ const signatureCanvas = document.getElementById('signatureCanvas');
 const clearSignatureBtn = document.getElementById('clearSignature');
 let signaturePad = null;
 
+// Esborra el dibuix i el que se n'ha desat, també si signature_pad no s'ha pogut carregar
+function esborraSignatura() {
+  if (signaturePad) signaturePad.clear();
+  if (clearSignatureBtn) clearSignatureBtn.classList.remove('visible');
+  desa(CLAU_SIGNATURA, null);
+}
+
 // Inicialitzar SignaturePad (si no s'ha pogut carregar, la resta de la pàgina continua funcionant)
 if (signatureCanvas && window.SignaturePad) {
   // Ajustar mida del canvas per alta resolució
@@ -71,11 +78,7 @@ if (signatureCanvas && window.SignaturePad) {
 
   // Botó per esborrar
   if (clearSignatureBtn) {
-    clearSignatureBtn.addEventListener('click', () => {
-      signaturePad.clear();
-      clearSignatureBtn.classList.remove('visible');
-      desa(CLAU_SIGNATURA, null);
-    });
+    clearSignatureBtn.addEventListener('click', esborraSignatura);
   }
 
   // Recuperar la signatura desada; si el valor no és vàlid, s'ignora
@@ -114,6 +117,7 @@ const closeShare = document.getElementById('closeShare');
 const copyLinkBtn = document.getElementById('copyLink');
 const downloadImageBtn = document.getElementById('downloadImage');
 const toggleEditOrderBtn = document.getElementById('toggleEditOrder');
+const resetBtn = document.getElementById('resetBtn');
 
 // Color de fons de cada emoji, com als fitxers de twemoji/svg
 const EMOJIS = {
@@ -246,7 +250,8 @@ const MIDA_LLETRA = 36; // px, igual que el font-size del body
 const MIDA_MINIMA = 12; // px; un text escrit aquí hi cap amb qualsevol tipografia
 const MAX_LLETRES = 2000; // molt més del que cap a 10 línies; evita mesurar textos enormes
 
-const campCarta = document.getElementById('textCarta');
+let campCarta = document.getElementById('textCarta'); // "Començar de nou" el substitueix
+const areaCarta = campCarta.parentElement; // escolta els esdeveniments del camp, sigui quin sigui
 const mirall = document.createElement('div');
 mirall.className = 'camp-carta mirall';
 mirall.setAttribute('aria-hidden', 'true');
@@ -403,7 +408,7 @@ function revisaText(tipus = '') {
   textCanviat();
 }
 
-campCarta.addEventListener('beforeinput', (e) => {
+areaCarta.addEventListener('beforeinput', (e) => {
   if (ajustant || e.isComposing || !e.cancelable) return;
   let nou = null;
   if (e.inputType === 'insertText') nou = e.data;
@@ -421,15 +426,15 @@ campCarta.addEventListener('beforeinput', (e) => {
   }
 });
 
-campCarta.addEventListener('input', (e) => {
+areaCarta.addEventListener('input', (e) => {
   if (ajustant) return;
   // Durant una composició no es pot tocar el camp: si no hi cap, es corregeix en acabar
   if (e.isComposing && comptaLinies(campCarta.value) > LINIES) return;
   revisaText(e.inputType);
 });
-campCarta.addEventListener('compositionend', () => revisaText());
+areaCarta.addEventListener('compositionend', () => revisaText());
 
-campCarta.addEventListener('paste', (e) => {
+areaCarta.addEventListener('paste', (e) => {
   if (!e.clipboardData) return;
   e.preventDefault();
   const text = e.clipboardData.getData('text/plain')
@@ -443,7 +448,7 @@ campCarta.addEventListener('paste', (e) => {
 });
 
 // Clicar una ratlla per sota del text permet començar a escriure allà
-campCarta.addEventListener('click', (e) => {
+areaCarta.addEventListener('click', (e) => {
   const { selectionStart, selectionEnd, value } = campCarta;
   if (selectionStart !== selectionEnd) return;
   const ratlla = Math.floor((e.clientY - campCarta.getBoundingClientRect().top) / PAS_LINIA) + 1;
@@ -456,13 +461,14 @@ campCarta.addEventListener('click', (e) => {
 });
 
 // Moure text arrossegant-lo són dos passos (esborrar i inserir) i, si el segon no hi cabés, es perdria
-campCarta.addEventListener('dragstart', (e) => e.preventDefault());
+areaCarta.addEventListener('dragstart', (e) => e.preventDefault());
 
 // Tot el text és sempre visible: el camp no s'ha de desplaçar mai
-campCarta.addEventListener('scroll', () => {
+// (scroll no puja fins al contenidor: cal escoltar-lo en captura)
+areaCarta.addEventListener('scroll', () => {
   campCarta.scrollTop = 0;
   campCarta.scrollLeft = 0;
-});
+}, true);
 
 // Un text que hi cabia amb una tipografia pot no cabre-hi amb una altra (Pacifico encara no ha
 // arribat o no hi ha connexió). En comptes de retallar-lo, es fa la lletra més petita.
@@ -497,6 +503,34 @@ if (document.fonts) {
   document.fonts.addEventListener('loadingdone', tipografiaCarregada);
 }
 
+// ---- Començar de nou ----
+function comencaDeNou() {
+  if (!window.confirm('S\'esborraran el text de la carta i la signatura, també els desats en aquest navegador. ' +
+    'No es pot desfer. Vols començar de nou?')) return;
+
+  // Un camp nou no té historial: buidant només l'antic, Ctrl+Z recuperaria la carta esborrada
+  const campNou = campCarta.cloneNode();
+  campNou.value = '';
+  campCarta.replaceWith(campNou);
+  campCarta = campNou;
+  textosValids.clear();
+  textCanviat();
+  esborraSignatura();
+
+  // La imatge generada abans conté la carta esborrada
+  if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+  lastSharedBlob = null;
+  lastBlobUrl = null;
+  if (shareBody) {
+    shareBody.innerHTML = '';
+    delete shareBody.dataset.blobUrl;
+  }
+
+  campCarta.focus();
+}
+
+if (resetBtn) resetBtn.addEventListener('click', comencaDeNou);
+
 // Share button handler: generate image and open modal; fall back to modal with notice on error
 if (shareBtn) {
   shareBtn.addEventListener('click', async () => {
@@ -506,6 +540,8 @@ if (shareBtn) {
 
     // Mostrar indicador de càrrega
     shareBtn.disabled = true;
+    // Mentre es genera la imatge no es pot començar de nou: s'obriria amb la carta esborrada
+    if (resetBtn) resetBtn.disabled = true;
     const originalText = shareBtn.textContent;
     shareBtn.textContent = 'Generant...';
 
@@ -571,6 +607,7 @@ if (shareBtn) {
     } finally {
       if (prevNoDecor) document.body.classList.add('no-decorations');
       shareBtn.disabled = false;
+      if (resetBtn) resetBtn.disabled = false;
       shareBtn.textContent = originalText;
     }
   });
