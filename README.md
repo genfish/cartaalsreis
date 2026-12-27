@@ -6,6 +6,7 @@ Aplicació web per escriure i compartir la carta als Reis d'Orient. Perfecte per
 
 - Escriure la carta amb una tipografia elegant (Pacifico) en 10 línies fixes: la pàgina no s'allarga mai
 - El text i la signatura es desen al navegador (`localStorage`) i es recuperen en tornar a obrir la pàgina
+- Botó "Començar de nou" per esborrar la carta i la signatura
 - Decoracions festives amb emojis nadalencs al voltant de la carta
 - Espai per signar o dibuixar amb dit/ratolí
 - Impressió en una pàgina A4 (amb o sense decoracions)
@@ -22,6 +23,7 @@ Obre `index.html` directament al navegador o desplega-ho en qualsevol servidor w
 2. **Signar**: Dibuixa la teva signatura o nom a l'espai de signatura (a l'esquerra de "Gràcies")
 3. **Imprimir**: Clica "Imprimir" i tria si vols incloure les decoracions o no
 4. **Compartir**: Clica "Compartir" per generar una imatge i enviar-la a les xarxes socials
+5. **Començar de nou**: Clica "Començar de nou" i confirma-ho. S'esborren el text i la signatura, també els desats al navegador, i no es pot desfer
 
 ## Estructura del projecte
 
