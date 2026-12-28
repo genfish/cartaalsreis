@@ -3,11 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <title>La carta als Reis d'Orient</title>
-  <link rel="icon" href="favicon.ico" type="image/x-icon" />
+  <meta name="description" content="Escriu la teva carta als Reis d'Orient, signa-la, imprimeix-la i comparteix-la." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ca_ES" />
+  <meta property="og:title" content="La carta als Reis d'Orient" />
+  <meta property="og:description" content="Escriu la teva carta als Reis d'Orient, signa-la, imprimeix-la i comparteix-la." />
+  <meta property="og:url" content="https://cartaalsreis.cat/" />
+  <meta property="og:image" content="https://cartaalsreis.cat/previsualitzacio.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="favicon.ico" sizes="32x32" />
+  <link rel="icon" href="icones/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="toolbar">
+    <button id="resetBtn">Començar de nou</button>
     <button id="printBtn">Imprimir</button>
     <button id="shareBtn">Compartir</button>
     <div id="printOptions" class="print-options hidden">
@@ -17,11 +29,11 @@
   </div>
 
   <!-- Share modal (hidden by default) -->
-  <div id="shareModal" class="share-modal hidden" role="dialog" aria-hidden="true">
+  <div id="shareModal" class="share-modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle" aria-hidden="true">
     <div class="share-backdrop"></div>
     <div class="share-panel" role="document">
       <header class="share-header">
-        <h2>Compartir</h2>
+        <h2 id="shareTitle">Compartir</h2>
         <div class="share-header-controls">
           <button id="closeShare">Tancar</button>
         </div>
@@ -62,17 +74,21 @@
     <div class="emoji-overlay emoji-overlay-right" aria-hidden="true"></div>
     <div id="letter" class="letter decorated">
       <h1>Estimats Reis d'Orient,</h1>
-      <div class="writing-area" contenteditable="true" spellcheck="false">
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
+      <div class="writing-area">
+        <!-- Les 10 ratlles fixes; el text de cada una l'omple l'script per a la impressió i la imatge -->
+        <div class="ratlles" aria-hidden="true">
+          <div class="ratlla"><span></span></div>
+          <div class="ratlla"><span></span></div>
+          <div class="ratlla"><span></span></div>
+          <div class="ratlla"><span></span></div>
+          <div class="ratlla"><span></span></div>
+          <div class="ratlla"><span></span></div>
+          <div class="ratlla"><span></span></div>
+          <div class="ratlla"><span></span></div>
+          <div class="ratlla"><span></span></div>
+          <div class="ratlla"><span></span></div>
+        </div>
+        <textarea id="textCarta" class="camp-carta" aria-label="Text de la carta (10 línies)" autocomplete="off" spellcheck="false"></textarea>
       </div>
       <div class="signature-area">
         <div class="signature-canvas-wrapper">
